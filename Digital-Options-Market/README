@@ -1,0 +1,218 @@
+# Decentralized Options Trading Platform
+
+A comprehensive smart contract for creating, trading, and exercising financial options on the Stacks blockchain, written in Clarity.
+
+## Overview
+
+This smart contract enables users to create and trade financial options (calls and puts) in a decentralized manner. Users can create option contracts, purchase them from other users, exercise them before expiration, and reclaim collateral from expired contracts.
+
+## Features
+
+- **Option Creation**: Create call and put option contracts with customizable parameters
+- **Option Trading**: Purchase option contracts from other users with automatic premium distribution
+- **Option Exercise**: Exercise owned options before expiration with automatic settlement
+- **Collateral Management**: Automatic collateral locking and reclaiming for expired contracts
+- **Asset Management**: Deposit and withdraw assets from the trading platform
+- **Portfolio Tracking**: Track user-owned options and asset balances
+- **Fee Management**: Configurable platform trading fees
+
+## Contract Architecture
+
+### Constants
+
+- **Error Codes**: Comprehensive error handling with descriptive error messages (100-113)
+- **Option Types**: 
+  - `CALL-OPTION-TYPE-IDENTIFIER` (u1): Call options
+  - `PUT-OPTION-TYPE-IDENTIFIER` (u2): Put options
+- **Security Limits**: Maximum values for validation and portfolio size constraints
+
+### Data Structures
+
+#### Option Contract Registry
+```clarity
+{
+  option-creator-principal: principal,
+  current-option-holder-principal: principal,
+  underlying-asset-contract-address: principal,
+  financial-option-type-identifier: uint,
+  exercise-strike-price-amount: uint,
+  option-premium-payment-amount: uint,
+  expiration-block-height-number: uint,
+  underlying-asset-quantity-amount: uint,
+  option-has-been-exercised-flag: bool,
+  creation-block-height-number: uint
+}
+```
+
+#### User Asset Balances
+```clarity
+{
+  current-balance-amount-value: uint
+}
+```
+
+#### User Options Portfolio
+```clarity
+{
+  owned-option-identifiers-list: (list 1000 uint)
+}
+```
+
+## Public Functions
+
+### Option Creation & Trading
+
+#### `create-new-option-contract-with-parameters`
+Creates a new option contract with specified parameters.
+
+**Parameters:**
+- `underlying-asset-contract-address-principal`: Asset contract address
+- `desired-option-type-identifier`: Option type (1 for call, 2 for put)
+- `desired-strike-price-amount`: Strike price for the option
+- `required-premium-payment-amount`: Premium required to purchase
+- `expiration-block-height-number`: Block height when option expires
+- `underlying-asset-quantity-amount`: Quantity of underlying asset
+
+**Returns:** Option contract identifier
+
+#### `purchase-option-contract-from-market`
+Purchase an existing option contract from another user.
+
+**Parameters:**
+- `target-option-identifier-value`: ID of the option to purchase
+
+**Returns:** Success confirmation
+
+### Option Exercise & Settlement
+
+#### `exercise-owned-option-contract`
+Exercise an owned option contract before expiration.
+
+**Parameters:**
+- `target-option-identifier-value`: ID of the option to exercise
+
+**Returns:** Success confirmation
+
+#### `reclaim-expired-option-collateral-amount`
+Reclaim collateral from expired unexercised option contracts.
+
+**Parameters:**
+- `expired-option-identifier-value`: ID of the expired option
+
+**Returns:** Success confirmation
+
+### Asset Management
+
+#### `deposit-assets-to-trading-platform`
+Deposit assets into the trading platform.
+
+**Parameters:**
+- `target-asset-contract-address-principal`: Asset contract address
+- `deposit-amount-value`: Amount to deposit
+
+**Returns:** Success confirmation
+
+#### `withdraw-assets-from-trading-platform`
+Withdraw assets from the trading platform.
+
+**Parameters:**
+- `target-asset-contract-address-principal`: Asset contract address
+- `withdrawal-amount-value`: Amount to withdraw
+
+**Returns:** Success confirmation
+
+### Administrative Functions
+
+#### `update-platform-trading-fee-basis-points`
+Update platform trading fee (owner only).
+
+**Parameters:**
+- `new-fee-basis-points-value`: New fee in basis points (max 1000 = 10%)
+
+**Returns:** Success confirmation
+
+## Read-Only Functions
+
+### Query Functions
+
+- `get-option-contract-details-by-identifier`: Get complete option contract details
+- `get-user-asset-balance-by-contract`: Query user's asset balance
+- `get-user-options-portfolio-details`: Get user's owned options portfolio
+- `get-current-option-identifier-counter-value`: Get current option ID counter
+- `get-current-platform-trading-fee-rate`: Query current platform fee
+- `check-option-contract-expiration-status`: Check if option has expired
+- `verify-option-contract-exercise-eligibility`: Verify if option can be exercised
+
+## Option Types
+
+### Call Options
+- **Creator provides**: Underlying asset as collateral
+- **Buyer pays**: Premium to purchase option
+- **Exercise**: Buyer pays strike price × quantity, receives underlying assets
+- **Expiration**: Creator can reclaim collateral if unexercised
+
+### Put Options
+- **Creator provides**: Strike price × quantity as collateral
+- **Buyer pays**: Premium to purchase option
+- **Exercise**: Buyer provides underlying assets, receives strike price × quantity
+- **Expiration**: Creator can reclaim collateral if unexercised
+
+## Fee Structure
+
+- **Platform Fee**: Configurable basis points (default: 100 = 1%)
+- **Fee Distribution**: Deducted from premium payments to option creators
+- **Fee Recipient**: Contract owner address
+
+## Usage Examples
+
+### Creating a Call Option
+```clarity
+;; Create a call option for 100 units at strike price 50, premium 5, expiring at block 1000
+(contract-call? .options-contract create-new-option-contract-with-parameters
+  'SP1234...ASSET  ;; asset contract
+  u1               ;; call option
+  u50              ;; strike price
+  u5               ;; premium
+  u1000            ;; expiration block
+  u100)            ;; quantity
+```
+
+### Purchasing an Option
+```clarity
+;; Purchase option with ID 1
+(contract-call? .options-contract purchase-option-contract-from-market u1)
+```
+
+### Exercising an Option
+```clarity
+;; Exercise option with ID 1
+(contract-call? .options-contract exercise-owned-option-contract u1)
+```
+
+## Security Features
+
+- **Input Validation**: Comprehensive validation of all parameters
+- **Access Control**: Owner-only functions for administrative operations
+- **Balance Checks**: Ensures sufficient balances before operations
+- **Expiration Checks**: Prevents operations on expired contracts
+- **Double Exercise Protection**: Prevents multiple exercises of same option
+- **Portfolio Limits**: Maximum 1000 options per user portfolio
+
+## Error Handling
+
+The contract includes comprehensive error handling with descriptive error codes:
+
+- `100`: Owner-only operation attempted by non-owner
+- `101`: Option contract not found
+- `102`: Unauthorized access denied
+- `103`: Invalid amount provided
+- `104`: Option contract expired
+- `105`: Option contract not expired (for collateral reclaim)
+- `106`: Insufficient balance
+- `107`: Option already exercised
+- `108`: Invalid strike price
+- `109`: Invalid expiry date
+- `110`: Option not exercisable
+- `111`: User options portfolio full
+- `112`: Invalid asset contract address
+- `113`: Invalid option type selected
